@@ -1,5 +1,5 @@
 /*
- * Copyright 2023-2024 wcaokaze
+ * Copyright 2023-2026 wcaokaze
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -87,6 +87,16 @@ class PageStack private constructor(
 
    internal fun findPage(id: PageId): SavedPageState?
        = savedPageStates.findLast { it.id == id }
+
+   override fun hashCode(): Int {
+      return id.hashCode()
+   }
+
+   override fun equals(other: Any?): Boolean {
+      return other is PageStack
+          && id == other.id
+          && savedPageStates == other.savedPageStates
+   }
 }
 
 @Stable

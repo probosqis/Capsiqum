@@ -1,5 +1,5 @@
 /*
- * Copyright 2024 wcaokaze
+ * Copyright 2024-2026 wcaokaze
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,4 +24,14 @@ import kotlinx.serialization.Serializable
 class SavedPageState(
    val id: PageId,
    val page: Page
-)
+) {
+   override fun hashCode(): Int {
+      return id.hashCode()
+   }
+
+   override fun equals(other: Any?): Boolean {
+      return other is SavedPageState
+          && id == other.id
+          && page == other.page
+   }
+}
