@@ -1,5 +1,5 @@
 /*
- * Copyright 2023-2024 wcaokaze
+ * Copyright 2023-2026 wcaokaze
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -124,6 +124,15 @@ abstract class PageState<out P : Page> {
       internal val wasCacheDeleted: Boolean,
       private val pageStateScope: CoroutineScope
    ) {
+      interface CacheRepository {
+         fun save(
+            pageId: PageId,
+            serializedPageState: String
+         ): WritableCache<String>
+
+         fun load(pageId: PageId): WritableCache<String>
+      }
+
       /**
        * @param init Pageが起動されるときの初期値
        * @param recover
