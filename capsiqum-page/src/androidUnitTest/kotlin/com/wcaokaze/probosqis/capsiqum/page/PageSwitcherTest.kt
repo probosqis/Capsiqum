@@ -1,5 +1,5 @@
 /*
- * Copyright 2024 wcaokaze
+ * Copyright 2024-2026 wcaokaze
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.junit4.createComposeRule
+import io.mockk.mockk
 import kotlinx.collections.immutable.persistentListOf
 import org.junit.Rule
 import org.junit.runner.RunWith
@@ -88,7 +89,12 @@ class PageSwitcherTest {
          val coroutineScope = rememberCoroutineScope()
 
          pageStackState = remember {
-            PageStackState(pageStack, pageStateFactories, coroutineScope)
+            PageStackState(
+               pageStack,
+               pageStateFactories,
+               pageStateCacheRepository = mockk(),
+               coroutineScope
+            )
          }
 
          PageSwitcher(pageStackState, pageComposables)

@@ -1,5 +1,5 @@
 /*
- * Copyright 2023-2024 wcaokaze
+ * Copyright 2023-2026 wcaokaze
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,6 +16,7 @@
 
 package com.wcaokaze.probosqis.capsiqum.page
 
+import io.mockk.mockk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -58,6 +59,7 @@ class PageStackStateTest {
             PageStateFactory<PageA, PageAState> { _, _ -> PageAState() },
             PageStateFactory<PageB, PageBState> { _, _ -> PageBState() },
          ),
+         pageStateCacheRepository = mockk(),
          CoroutineScope(EmptyCoroutineContext)
       )
 
@@ -76,6 +78,7 @@ class PageStackStateTest {
       val pageStackState = PageStackState(
          pageStack,
          allPageStateFactories = emptyList(),
+         pageStateCacheRepository = mockk(),
          CoroutineScope(EmptyCoroutineContext)
       )
 
@@ -100,6 +103,7 @@ class PageStackStateTest {
                }
             },
          ),
+         pageStateCacheRepository = mockk(),
          CoroutineScope(EmptyCoroutineContext)
       )
 
@@ -128,6 +132,7 @@ class PageStackStateTest {
             PageStateFactory<PageA, PageAState> { _, _ -> PageAState() },
             PageStateFactory<PageB, PageBState> { _, _ -> PageBState() },
          ),
+         pageStateCacheRepository = mockk(),
          CoroutineScope(EmptyCoroutineContext)
       )
 
@@ -152,6 +157,7 @@ class PageStackStateTest {
             PageStateFactory<PageA, PageAState> { _, _ -> PageAState() },
             PageStateFactory<PageB, PageBState> { _, _ -> PageBState() },
          ),
+         pageStateCacheRepository = mockk(),
          CoroutineScope(EmptyCoroutineContext)
       )
 
@@ -173,6 +179,7 @@ class PageStackStateTest {
             PageStateFactory<PageA, PageAState> { _, _ -> PageAState() },
             PageStateFactory<PageB, PageBState> { _, _ -> PageBState() },
          ),
+         pageStateCacheRepository = mockk(),
          CoroutineScope(EmptyCoroutineContext)
       )
 
@@ -196,6 +203,7 @@ class PageStackStateTest {
             PageStateFactory<PageA, PageAState> { _, _ -> PageAState() },
             PageStateFactory<PageB, PageBState> { _, _ -> PageBState() },
          ),
+         pageStateCacheRepository = mockk(),
          CoroutineScope(EmptyCoroutineContext)
       )
 
@@ -226,6 +234,7 @@ class PageStackStateTest {
             PageStateFactory<PageA, PageAState> { _, _ -> PageAState() },
             PageStateFactory<PageB, PageBState> { _, _ -> PageBState() },
          ),
+         pageStateCacheRepository = mockk(),
          parentScope
       )
 
@@ -249,6 +258,7 @@ class PageStackStateTest {
          listOf(
             PageStateFactory<PageA, PageAState> { _, _ -> PageAState() },
          ),
+         pageStateCacheRepository = mockk(),
          CoroutineScope(EmptyCoroutineContext)
       )
 

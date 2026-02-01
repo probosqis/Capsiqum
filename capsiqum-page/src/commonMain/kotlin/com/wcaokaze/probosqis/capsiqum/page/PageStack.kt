@@ -103,6 +103,7 @@ class PageStack private constructor(
 abstract class PageStackState
    internal constructor(
       allPageStateFactories: List<PageStateFactory<*, *>>,
+      pageStateCacheRepository: PageState.StateSaver.CacheRepository,
       private val coroutineScope: CoroutineScope
    )
 {
@@ -188,37 +189,51 @@ abstract class PageStackState
 fun PageStackState(
    initialPageStack: PageStack,
    allPageStateFactories: List<PageStateFactory<*, *>>,
+   pageStateCacheRepository: PageState.StateSaver.CacheRepository,
    coroutineScope: CoroutineScope
-) = object : PageStackState(allPageStateFactories, coroutineScope) {
+) = object : PageStackState(
+   allPageStateFactories, pageStateCacheRepository, coroutineScope
+) {
    override var pageStackState: PageStack by mutableStateOf(initialPageStack)
 }
 
 @Composable
 fun rememberPageStackState(
    initialPageStack: PageStack,
-   allPageStateFactories: List<PageStateFactory<*, *>>
+   allPageStateFactories: List<PageStateFactory<*, *>>,
+   pageStateCacheRepository: PageState.StateSaver.CacheRepository
 ): PageStackState {
    val coroutineScope = rememberCoroutineScope()
    return remember {
-      PageStackState(initialPageStack, allPageStateFactories, coroutineScope)
+      PageStackState(
+         initialPageStack, allPageStateFactories, pageStateCacheRepository,
+         coroutineScope
+      )
    }
 }
 
 fun PageStackState(
    cache: WritableCache<PageStack>,
    allPageStateFactories: List<PageStateFactory<*, *>>,
+   pageStateCacheRepository: PageState.StateSaver.CacheRepository,
    coroutineScope: CoroutineScope
-) = object : PageStackState(allPageStateFactories, coroutineScope) {
+) = object : PageStackState(
+   allPageStateFactories, pageStateCacheRepository, coroutineScope
+) {
    override var pageStackState: PageStack by cache.asMutableState()
 }
 
 @Composable
 fun rememberPageStackState(
    cache: WritableCache<PageStack>,
-   allPageStateFactories: List<PageStateFactory<*, *>>
+   allPageStateFactories: List<PageStateFactory<*, *>>,
+   pageStateCacheRepository: PageState.StateSaver.CacheRepository
 ): PageStackState {
    val coroutineScope = rememberCoroutineScope()
    return remember {
-      PageStackState(cache, allPageStateFactories, coroutineScope)
+      PageStackState(
+         cache, allPageStateFactories, pageStateCacheRepository,
+         coroutineScope
+      )
    }
 }
