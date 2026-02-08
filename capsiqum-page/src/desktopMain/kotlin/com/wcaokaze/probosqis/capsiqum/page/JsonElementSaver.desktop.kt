@@ -1,5 +1,5 @@
 /*
- * Copyright 2023-2024 wcaokaze
+ * Copyright 2023-2026 wcaokaze
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@ import androidx.compose.runtime.saveable.SaverScope
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.IntSize
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -72,7 +73,7 @@ internal actual class JsonElementSaver<T>
    actual constructor(
       private val saver: Saver<T, *>
    )
-   : Saver<T, JsonElement>
+   : Saver<T, String>
 {
    private val saverScope = object : SaverScope {
       override fun canBeSaved(value: Any): Boolean {
@@ -435,21 +436,23 @@ internal actual class JsonElementSaver<T>
       }
    }
 
-   override fun SaverScope.save(value: T): JsonElement? {
+   override fun SaverScope.save(value: T): String? {
       return try {
          val saved = with (saver) {
             saverScope.save(value)
          }
 
-         toJsonElement(saved)
+         val jsonElement = toJsonElement(saved)
+         Json.encodeToString(jsonElement)
       } catch (_: Exception) {
          null
       }
    }
 
-   override fun restore(value: JsonElement): T? {
+   override fun restore(value: String): T? {
       return try {
-         val saved = fromJsonElement(value) ?: return null
+         val jsonElement: JsonElement = Json.decodeFromString(value)
+         val saved = fromJsonElement(jsonElement) ?: return null
 
          @Suppress("UNCHECKED_CAST")
          (saver as Saver<T, Any>).restore(saved)

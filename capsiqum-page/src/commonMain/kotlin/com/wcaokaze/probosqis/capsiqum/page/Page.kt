@@ -61,7 +61,7 @@ fun PageId(clock: Clock = Clock.System) = PageId(
 @JvmInline
 value class PageId(val value: Long)
 
-internal expect class JsonElementSaver<T>(saver: Saver<T, *>) : Saver<T, JsonElement>
+internal expect class JsonElementSaver<T>(saver: Saver<T, *>) : Saver<T, String>
 
 internal expect object PageStateHiddenArguments {
    fun get(): PageState.Arguments
