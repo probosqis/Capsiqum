@@ -1,5 +1,5 @@
 /*
- * Copyright 2024 wcaokaze
+ * Copyright 2024-2026 wcaokaze
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 class StateSaverBuilder {
    private var savedState = JsonObject(emptyMap())
@@ -44,7 +45,7 @@ class StateSaverBuilder {
 
       savedState = JsonObject(
          if (savedValue != null) {
-            savedState + (key to savedValue)
+            savedState + (key to JsonPrimitive(savedValue))
          } else {
             savedState - key
          }

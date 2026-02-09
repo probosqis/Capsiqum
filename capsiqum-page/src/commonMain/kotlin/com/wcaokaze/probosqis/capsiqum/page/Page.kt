@@ -32,6 +32,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,6 +45,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlin.time.Duration.Companion.seconds
 
 @Serializable
@@ -230,10 +232,10 @@ abstract class PageState<out P : Page> {
          private val jsonSaver = JsonElementSaver(saver)
 
          private val mutex = Mutex()
-         private var savedJsonElement: JsonElement? = source.value[key]
+         private var savedJson: String? = (source.value[key] as? JsonPrimitive)?.contentOrNull
 
          override var value: T by mutableStateOf(
-            restoreOrInstantiate(savedJsonElement)
+            restoreOrInstantiate(savedJson)
          )
 
          init {
@@ -249,6 +251,7 @@ abstract class PageState<out P : Page> {
                   val sourceState = source.asState()
                   snapshotFlow { sourceState.value[key] }
                      .drop(1)
+                     .map { (it as? JsonPrimitive)?.contentOrNull }
                      .collectLatest(::onSourceChanged)
                }
             }
@@ -257,28 +260,28 @@ abstract class PageState<out P : Page> {
          override fun component1(): T = value
          override fun component2(): (T) -> Unit = { value = it }
 
-         private fun save(value: T): JsonElement? {
+         private fun save(value: T): String? {
             return with (jsonSaver) {
-               val scope = SaverScope { it is JsonElement }
+               val scope = SaverScope { true }
                scope.save(value)
             }
          }
 
-         private fun restoreOrInstantiate(savedJsonElement: JsonElement?): T {
-            return savedJsonElement?.let { jsonSaver.restore(it) } ?: init()
+         private fun restoreOrInstantiate(savedJson: String?): T {
+            return savedJson?.let { jsonSaver.restore(it) } ?: init()
          }
 
-         private suspend fun updateSource(value: JsonElement?) {
+         private suspend fun updateSource(value: String?) {
             mutex.withLock {
-               savedJsonElement = value
+               savedJson = value
 
                source.update { currentSourceContent ->
-                  if (!isChanged(currentSourceContent[key], value)) { return }
+                  if ((currentSourceContent[key] as? JsonPrimitive)?.contentOrNull == value) { return }
 
                   val map = buildMap {
                      putAll(currentSourceContent)
                      if (value != null) {
-                        put(key, value)
+                        put(key, JsonPrimitive(value))
                      } else {
                         remove(key)
                      }
@@ -290,16 +293,16 @@ abstract class PageState<out P : Page> {
             }
          }
 
-         private suspend fun onSourceChanged(newSavedElement: JsonElement?) {
+         private suspend fun onSourceChanged(newSavedJson: String?) {
             val oldValue = value
             val newValue = mutex.withLock {
-               if (source.value[key] !== newSavedElement) { return }
+               if ((source.value[key] as? JsonPrimitive)?.contentOrNull != newSavedJson) { return }
 
-               val prevSavedElement = savedJsonElement
-               if (!isChanged(newSavedElement, prevSavedElement)) { return }
+               val prevSavedJson = savedJson
+               if (newSavedJson == prevSavedJson) { return }
 
-               savedJsonElement = newSavedElement
-               val restoredValue = restoreOrInstantiate(newSavedElement)
+               savedJson = newSavedJson
+               val restoredValue = restoreOrInstantiate(newSavedJson)
                value = restoredValue
                restoredValue
             }
