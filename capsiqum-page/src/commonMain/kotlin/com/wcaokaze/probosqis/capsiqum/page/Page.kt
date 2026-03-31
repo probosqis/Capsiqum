@@ -178,6 +178,42 @@ abstract class PageState<out P : Page> {
          return AutoSaveableElementState(cache, key, saver, init, pageStateScope)
       }
 
+      @VisibleForTesting
+      internal val serializedStateProperties = mutableStateMapOf<String, String>()
+
+      init {
+         pageStateScope.launch {
+            snapshotFlow { cache.asState().value }
+               .collectLatest {
+                  val newState = it.toMutableMap()
+
+                  val iter = serializedStateProperties.iterator()
+                  while (iter.hasNext()) {
+                     val entry = iter.next()
+                     val newValue = newState.remove(entry.key)
+                     when {
+                        newValue == null -> {
+                           iter.remove()
+                        }
+
+                        newValue is JsonPrimitive
+                            && newValue.isString
+                            && newValue.content != entry.value ->
+                        {
+                           entry.setValue(newValue.content)
+                        }
+                     }
+                  }
+
+                  for ((key, value) in newState) {
+                     if (value is JsonPrimitive && value.isString) {
+                        serializedStateProperties[key] = value.content
+                     }
+                  }
+               }
+         }
+      }
+
       private class ElementState<T>(
          private val source: WritableCache<JsonObject>,
          private val key: String,
