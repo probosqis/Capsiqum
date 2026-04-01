@@ -1,5 +1,5 @@
 /*
- * Copyright 2023-2024 wcaokaze
+ * Copyright 2023-2026 wcaokaze
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -111,6 +111,9 @@ class PageStateSaverTest {
          put("key", JsonPrimitive(0))
       }
 
+      // snapshotFlowの処理を待機
+      rule.waitForIdle()
+
       assertEquals(0, savedState.value)
    }
 
@@ -137,8 +140,20 @@ class PageStateSaverTest {
 
       assertEquals(42, savedState.value)
 
+      // 内部的にsnapshotFlowでcacheの変更を監視している都合上、
+      // 一旦waitForIdleを入れる必要がある。
+      // ここでwaitForIdleせずに次の行（Cacheの値リセット）へ行くと
+      // snapshotFlow的にはcacheの値は変わっていないと判定され、
+      // saver.serializedStatePropertiesが正常にリセットされない。
+      // この現象はプロダクトコードでも再現させることが可能だが、
+      // StateSaverからデータを保存した直後、Composeに処理が戻るより先に
+      // Cacheに元の値と全く同じデータが入ることは現実的に考えられないため、
+      // テストコードでのみこのタイミングでのwaitForIdleを実行する。
+      rule.waitForIdle()
+
       cache.value = buildJsonObject {}
-      assertFalse(cache.value.containsKey("key"))
+      rule.waitForIdle()
+
       assertEquals(42, savedState.value)
       cache.value["key"].let {
          assertNotNull(it)

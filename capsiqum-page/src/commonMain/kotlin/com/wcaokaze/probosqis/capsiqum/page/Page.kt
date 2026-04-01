@@ -19,6 +19,7 @@ package com.wcaokaze.probosqis.capsiqum.page
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
@@ -46,6 +47,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import org.jetbrains.annotations.VisibleForTesting
 import kotlin.time.Duration.Companion.seconds
 
 @Serializable
@@ -156,7 +158,7 @@ abstract class PageState<out P : Page> {
          serializer: KSerializer<T>,
          init: () -> T
       ): MutableState<T> {
-         return ElementState(cache, key, serializer, init)
+         return ElementState(key, serializer, init)
       }
 
       inline fun <T> save(
@@ -175,7 +177,7 @@ abstract class PageState<out P : Page> {
          saver: Saver<T, *>,
          init: () -> T
       ): MutableState<T> {
-         return AutoSaveableElementState(cache, key, saver, init, pageStateScope)
+         return AutoSaveableElementState(key, saver, init, pageStateScope)
       }
 
       @VisibleForTesting
@@ -214,24 +216,47 @@ abstract class PageState<out P : Page> {
          }
       }
 
-      private class ElementState<T>(
-         private val source: WritableCache<JsonObject>,
-         private val key: String,
+      private abstract inner class PropertySaver<T>(
+         private val propertyKey: String
+      ) : MutableState<T> {
+         protected var serializedValue: String?
+            get() = serializedStateProperties[propertyKey]
+            set(value) {
+               if (value == null) {
+                  serializedStateProperties.remove(propertyKey)
+                  cache.update { current ->
+                     val removed = buildMap {
+                        putAll(current)
+                        remove(propertyKey)
+                     }
+                     JsonObject(removed)
+                  }
+               } else {
+                  serializedStateProperties[propertyKey] = value
+                  cache.update { current ->
+                     JsonObject(current + (propertyKey to JsonPrimitive(value)))
+                  }
+               }
+            }
+      }
+
+      private inner class ElementState<T>(
+         key: String,
          private val serializer: KSerializer<T>,
          private val init: () -> T
-      ) : MutableState<T> {
+      ) : PropertySaver<T>(key) {
          init {
-            if (!source.value.containsKey(key)) {
+            if (serializedValue == null) {
                initialize()
             }
          }
 
          override var value: T
             get() {
-               val element = source.value[key]
-               return if (element != null) {
+               val json = serializedValue
+               return if (json != null) {
                   try {
-                     Json.decodeFromJsonElement(serializer, element)
+                     Json.decodeFromString(serializer, json)
                   } catch (_: Exception) {
                      initialize()
                   }
@@ -247,8 +272,7 @@ abstract class PageState<out P : Page> {
          override fun component2(): (T) -> Unit = { value = it }
 
          private fun updateSource(value: T) {
-            val jsonValue = Json.encodeToJsonElement(serializer, value)
-            source.update { JsonObject(it + (key to jsonValue)) }
+            serializedValue = Json.encodeToString(serializer, value)
          }
 
          private fun initialize(): T {
@@ -258,20 +282,19 @@ abstract class PageState<out P : Page> {
          }
       }
 
-      private class AutoSaveableElementState<T>(
-         private val source: WritableCache<JsonObject>,
-         private val key: String,
+      private inner class AutoSaveableElementState<T>(
+         key: String,
          saver: Saver<T, *>,
          private val init: () -> T,
          pageStateCoroutineScope: CoroutineScope
-      ) : MutableState<T> {
+      ) : PropertySaver<T>(key) {
          private val jsonSaver = JsonElementSaver(saver)
 
          private val mutex = Mutex()
-         private var savedJson: String? = (source.value[key] as? JsonPrimitive)?.contentOrNull
+         private var savedJson: String? = serializedValue
 
          override var value: T by mutableStateOf(
-            restoreOrInstantiate(savedJson)
+            restoreOrInstantiate(serializedValue)
          )
 
          init {
@@ -284,8 +307,7 @@ abstract class PageState<out P : Page> {
                }
 
                launch {
-                  val sourceState = source.asState()
-                  snapshotFlow { sourceState.value[key] }
+                  snapshotFlow { serializedStateProperties[key] }
                      .drop(1)
                      .map { (it as? JsonPrimitive)?.contentOrNull }
                      .collectLatest(::onSourceChanged)
@@ -311,31 +333,18 @@ abstract class PageState<out P : Page> {
             mutex.withLock {
                savedJson = value
 
-               source.update { currentSourceContent ->
-                  if ((currentSourceContent[key] as? JsonPrimitive)?.contentOrNull == value) { return }
-
-                  val map = buildMap {
-                     putAll(currentSourceContent)
-                     if (value != null) {
-                        put(key, JsonPrimitive(value))
-                     } else {
-                        remove(key)
-                     }
-                     Unit
-                  }
-
-                  JsonObject(map)
-               }
+               if (serializedValue == value) { return }
+               serializedValue = value
             }
          }
 
          private suspend fun onSourceChanged(newSavedJson: String?) {
             val oldValue = value
             val newValue = mutex.withLock {
-               if ((source.value[key] as? JsonPrimitive)?.contentOrNull != newSavedJson) { return }
+               if (serializedValue != newSavedJson) { return }
 
-               val prevSavedJson = savedJson
-               if (newSavedJson == prevSavedJson) { return }
+               val prevSavedElement = savedJson
+               if (newSavedJson == prevSavedElement) { return }
 
                savedJson = newSavedJson
                val restoredValue = restoreOrInstantiate(newSavedJson)
