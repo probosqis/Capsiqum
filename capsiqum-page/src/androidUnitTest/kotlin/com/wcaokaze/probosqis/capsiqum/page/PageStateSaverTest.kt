@@ -105,8 +105,10 @@ class PageStateSaverTest {
       val saver = PageState.StateSaver(cache, wasCacheDeleted = false, coroutineScope)
       val savedState = saver.save("key", Int.serializer()) { fail() }
 
+      // cache["key"]の値、42で初期化されている
       assertEquals(42, savedState.value)
 
+      // Cache側を書き換えてStateSaverに反映されることを確認
       cache.value = buildJsonObject {
          put("key", JsonPrimitive(0))
       }
@@ -129,8 +131,12 @@ class PageStateSaverTest {
       val cache = WritableCache(buildJsonObject {})
 
       val saver = PageState.StateSaver(cache, wasCacheDeleted = false, coroutineScope)
+
+      // この時点でcache["key"]がnullであるため、
+      // 即座に42で初期化してcache["key"] = 42が実行される
       val savedState = saver.save("key", Int.serializer()) { 42 }
 
+      // 初期化の結果がCache側にも反映されることを確認
       assertEquals(1, cache.value.size)
       cache.value["key"].let {
          assertNotNull(it)
@@ -151,19 +157,27 @@ class PageStateSaverTest {
       // テストコードでのみこのタイミングでのwaitForIdleを実行する。
       rule.waitForIdle()
 
+      // Cache側の値を空に戻す
       cache.value = buildJsonObject {}
       rule.waitForIdle()
 
+      // StateSaverにアクセスするともう一度初期化されて42となる
       assertEquals(42, savedState.value)
+
+      // 初期化によりCache側に値が復活する
       cache.value["key"].let {
          assertNotNull(it)
          assertIs<JsonPrimitive>(it)
          assertEquals(42, it.int)
       }
 
+      // Cache側の値を無効の値に変更
       cache.value = buildJsonObject {
          put("key", JsonPrimitive("Lorem ipsum"))
       }
+      rule.waitForIdle()
+
+      // StateSaverにアクセスすると初期化され、Cache側に書き込まれる
       assertEquals(42, savedState.value)
       cache.value["key"].let {
          assertNotNull(it)
@@ -1234,8 +1248,9 @@ class PageStateSaverTest {
             add(JsonPrimitive(0))
          }
       }
+      rule.waitForIdle()
 
-      rule.waitForSnapshotFlow { savedState.value == 0 }
+      assertEquals(0, savedState.value)
    }
 
    @Test
